@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>أثر — المسار الذكي</title>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;800;900&display=swap" rel="stylesheet">
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+html, body { width:100%; height:100%; overflow:hidden; font-family:'Tajawal',sans-serif; direction:rtl; background:#060810; color:#fff; }
+
+/* ── NAVBAR ── */
+#navbar {
+  position:fixed; top:0; left:0; right:0; z-index:200;
+  display:flex; align-items:center; justify-content:space-between;
+  padding:1.1rem 3rem;
+  background:rgba(0,0,0,0.0);
+  transition:background 0.5s;
+}
+#navbar.scrolled { background:rgba(5,8,18,0.75); backdrop-filter:blur(16px); }
+.nav-logo { font-size:2rem; font-weight:900; color:#fff; letter-spacing:-0.02em; }
+.nav-logo span { color:#C9A84C; }
+.nav-links { display:flex; gap:2.2rem; }
+.nav-links a {
+  font-size:0.88rem; font-weight:500; color:rgba(255,255,255,0.75);
+  text-decoration:none; letter-spacing:0.03em; transition:color 0.3s;
+}
+.nav-links a:hover { color:#C9A84C; }
+.nav-cta {
+  font-size:0.85rem; font-weight:700; color:#0a0a0f;
+  background:#C9A84C; padding:0.45rem 1.2rem;
+  border-radius:6px; text-decoration:none; transition:opacity 0.3s;
+}
+.nav-cta:hover { opacity:0.85; }
+
+/* ── SLIDE ENGINE ── */
+#slides-container { width:100%; height:100vh; position:relative; overflow:hidden; }
+
+.slide {
+  position:absolute; inset:0;
+  display:flex; align-items:center; justify-content:center;
+  padding:5rem 6rem 3rem;
+  opacity:0; pointer-events:none;
+  will-change:transform, opacity;
+}
+.slide.active { opacity:1; pointer-events:all; }
+
+/* BG layer */
+.slide .bg {
+  position:absolute; inset:0; z-index:0;
+  background-size:cover; background-position:center;
+}
+
+/* Default overlay for photo slides */
+.slide .bg.photo::after {
+  content:''; position:absolute; inset:0;
+  background: linear-gradient(120deg, rgba(4,6,14,0.88) 45%, rgba(4,6,14,0.45) 100%);
+}
+
+/* Rich dark gradient backgrounds for non-photo slides */
+.bg.dark-teal {
+  background: radial-gradient(ellipse at 20% 50%, #0a2a2e 0%, #060810 60%),
+              radial-gradient(ellipse at 80% 20%, #112030 0%, transparent 50%);
+}
+.bg.dark-violet {
+  background: radial-gradient(ellipse at 75% 60%, #160d2a 0%, #060810 60%),
+              radial-gradient(ellipse at 10% 30%, #0d1830 0%, transparent 55%);
+}
+.bg.dark-emerald {
+  background: radial-gradient(ellipse at 30% 70%, #0a2218 0%, #060810 60%),
+              radial-gradient(ellipse at 80% 10%, #091828 0%, transparent 50%);
+}
+.bg.dark-navy {
+  background: radial-gradient(ellipse at 60% 40%, #0c1830 0%, #060810 65%),
+              radial-gradient(ellipse at 20% 80%, #141020 0%, transparent 50%);
+}
+.bg.dark-warm {
+  background: radial-gradient(ellipse at 50% 50%, #1a1008 0%, #060810 65%),
+              radial-gradient(ellipse at 80% 80%, #201408 0%, transparent 50%);
+}
+
+/* decorative geometric accent — unique per slide */
+.slide .geo {
+  position:absolute; z-index:1; pointer-events:none;
+  opacity:0.07;
+}
+.geo-circle {
+  width:600px; height:600px; border-radius:50%;
+  border:1px solid #C9A84C;
+  right:-150px; top:-150px;
+}
+.geo-circle2 {
+  width:400px; height:400px; border-radius:50%;
+  border:1px solid #C9A84C;
+  left:-100px; bottom:-100px;
+}
+.geo-lines {
+  width:300px; height:300px;
+  border-right:1px solid #C9A84C;
+  border-bottom:1px solid #C9A84C;
+  left:5%; bottom:10%;
+  transform:rotate(15deg);
+}
+.geo-grid {
+  width:200px; height:200px;
+  background-image: repeating-linear-gradient(0deg, #C9A84C 0, #C9A84C 1px, transparent 1px, transparent 30px),
+                    repeating-linear-gradient(90deg, #C9A84C 0, #C9A84C 1px, transparent 1px, transparent 30px);
+  left:3%; top:20%; opacity:0.04;
+}
+.geo-arc {
+  width:500px; height:500px;
+  border:1px solid #C9A84C;
+  border-radius:50%;
+  left:-200px; top:50%; transform:translateY(-50%);
+}
+
+/* content always centered */
+.slide .content {
+  position:relative; z-index:2;
+  width:100%; max-width:900px;
+  text-align:right;
+}
+
+/* two-column layout */
+.slide.two-col .content {
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:3rem;
+  align-items:center;
+  max-width:1100px;
+}
+.slide.two-col .col-right { text-align:right; }
+.slide.two-col .col-left  { text-align:right; }
+
+/* ── TRANSITIONS ── */
+@keyframes s-fade-in    { from{opacity:0;filter:blur(4px)} to{opacity:1;filter:blur(0)} }
+@keyframes s-fade-out   { from{opacity:1} to{opacity:0} }
+@keyframes s-up-in      { from{opacity:0;transform:translateY(55px)} to{opacity:1;transform:translateY(0)} }
+@keyframes s-up-out     { from{opacity:1;transform:translateY(0)} to{opacity:0;transform:translateY(-40px)} }
+@keyframes s-down-in    { from{opacity:0;transform:translateY(-55px)} to{opacity:1;transform:translateY(0)} }
+@keyframes s-down-out   { from{opacity:1;transform:translateY(0)} to{opacity:0;transform:translateY(40px)} }
+@keyframes s-right-in   { from{opacity:0;transform:translateX(70px)} to{opacity:1;transform:translateX(0)} }
+@keyframes s-right-out  { from{opacity:1;transform:translateX(0)} to{opacity:0;transform:translateX(-60px)} }
+@keyframes s-left-in    { from{opacity:0;transform:translateX(-70px)} to{opacity:1;transform:translateX(0)} }
+@keyframes s-left-out   { from{opacity:1;transform:translateX(0)} to{opacity:0;transform:translateX(60px)} }
+@keyframes s-zoom-in    { from{opacity:0;transform:scale(1.1)} to{opacity:1;transform:scale(1)} }
+@keyframes s-zoom-out   { from{opacity:1;transform:scale(1)} to{opacity:0;transform:scale(0.93)} }
+@keyframes s-bloom-in   { from{opacity:0;filter:brightness(2.5) blur(6px)} to{opacity:1;filter:brightness(1) blur(0)} }
+
+.slide.entering { animation-duration:0.82s; animation-fill-mode:both; animation-timing-function:cubic-bezier(0.22,1,0.36,1); }
+.slide.leaving  { animation-duration:0.5s;  animation-fill-mode:both; animation-timing-function:ease-in; }
+
+/* assign per slide index */
+.slide:nth-child(1).entering  {animation-name:s-zoom-in}   .slide:nth-child(1).leaving  {animation-name:s-zoom-out}
+.slide:nth-child(2).entering  {animation-name:s-up-in}     .slide:nth-child(2).leaving  {animation-name:s-up-out}
+.slide:nth-child(3).entering  {animation-name:s-right-in}  .slide:nth-child(3).leaving  {animation-name:s-right-out}
+.slide:nth-child(4).entering  {animation-name:s-left-in}   .slide:nth-child(4).leaving  {animation-name:s-left-out}
+.slide:nth-child(5).entering  {animation-name:s-zoom-in}   .slide:nth-child(5).leaving  {animation-name:s-zoom-out}
+.slide:nth-child(6).entering  {animation-name:s-down-in}   .slide:nth-child(6).leaving  {animation-name:s-down-out}
+.slide:nth-child(7).entering  {animation-name:s-up-in}     .slide:nth-child(7).leaving  {animation-name:s-up-out}
+.slide:nth-child(8).entering  {animation-name:s-fade-in}   .slide:nth-child(8).leaving  {animation-name:s-fade-out}
+.slide:nth-child(9).entering  {animation-name:s-right-in}  .slide:nth-child(9).leaving  {animation-name:s-right-out}
+.slide:nth-child(10).entering {animation-name:s-left-in}   .slide:nth-child(10).leaving {animation-name:s-left-out}
+.slide:nth-child(11).entering {animation-name:s-up-in}     .slide:nth-child(11).leaving {animation-name:s-up-out}
+.slide:nth-child(12).entering {animation-name:s-zoom-in}   .slide:nth-child(12).leaving {animation-name:s-zoom-out}
+.slide:nth-child(13).entering {animation-name:s-bloom-in}  .slide:nth-child(13).leaving {animation-name:s-fade-out}
+
+/* ── TYPOGRAPHY ── */
+.eyebrow {
+  font-size:0.72rem; font-weight:600; letter-spacing:0.22em;
+  text-transform:uppercase; color:#C9A84C;
+  margin-bottom:0.9rem; display:flex; align-items:center; gap:0.7rem;
+}
+.eyebrow::before { content:''; width:28px; height:1px; background:#C9A84C; display:inline-block; flex-shrink:0; }
+h1 {
+  font-size:clamp(2.8rem,6vw,5.2rem); font-weight:900;
+  line-height:1.08; margin-bottom:1.1rem;
+  text-shadow:0 2px 40px rgba(0,0,0,0.6);
+}
+h1 .gold { color:#C9A84C; }
+h2 {
+  font-size:clamp(1.8rem,4vw,3.4rem); font-weight:800;
+  line-height:1.15; margin-bottom:0.9rem;
+  text-shadow:0 2px 30px rgba(0,0,0,0.5);
+}
+h2 .gold { color:#C9A84C; }
+.lead {
+  font-size:1rem; font-weight:300; color:rgba(255,255,255,0.7);
+  line-height:1.9; max-width:560px; margin-bottom:1.3rem;
+}
+.gold-bar { width:50px; height:2px; background:#C9A84C; margin-bottom:1.2rem; }
+
+/* ── CARDS ── */
+.cards { display:grid; gap:0.85rem; margin-top:1.2rem; }
+.cards.c2 { grid-template-columns:1fr 1fr; }
+.cards.c3 { grid-template-columns:1fr 1fr 1fr; }
+.card {
+  background:rgba(255,255,255,0.05);
+  border:1px solid rgba(201,168,76,0.16);
+  border-radius:10px; padding:1rem 1.2rem;
+  backdrop-filter:blur(10px);
+  transition:border-color 0.3s, transform 0.3s;
+}
+.card:hover { border-color:rgba(201,168,76,0.45); transform:translateY(-2px); }
+.card .ci { font-size:1.5rem; margin-bottom:0.4rem; display:block; }
+.card h4 { font-size:0.88rem; font-weight:700; color:#E8C97A; margin-bottom:0.25rem; }
+.card p  { font-size:0.8rem; color:rgba(255,255,255,0.62); line-height:1.6; }
+
+/* ── CHALLENGE LIST ── */
+.clist { display:flex; flex-direction:column; gap:0.6rem; margin-top:1.2rem; }
+.citem {
+  display:flex; align-items:center; gap:1rem;
+  padding:0.75rem 1.1rem;
+  background:rgba(255,255,255,0.04);
+  border-right:3px solid #C9A84C;
+  border-radius:8px; backdrop-filter:blur(6px);
+  font-size:0.9rem; color:rgba(255,255,255,0.82);
+}
+.citem .ci { font-size:1.2rem; flex-shrink:0; }
+
+/* ── FEATURE LIST ── */
+.flist { list-style:none; display:flex; flex-direction:column; gap:0.65rem; margin-top:1rem; }
+.flist li {
+  display:flex; gap:0.8rem; align-items:flex-start;
+  font-size:0.92rem; color:rgba(255,255,255,0.75); line-height:1.65;
+}
+.flist li::before { content:'◆'; color:#C9A84C; font-size:0.5rem; margin-top:0.5rem; flex-shrink:0; }
+
+/* ── TAGS ── */
+.tags { display:flex; flex-wrap:wrap; gap:0.55rem; margin-top:1.1rem; }
+.tag {
+  padding:0.3rem 0.85rem;
+  background:rgba(201,168,76,0.1); border:1px solid rgba(201,168,76,0.28);
+  border-radius:20px; font-size:0.8rem; color:#E8C97A;
+}
+
+/* ── MAP LEGEND ── */
+.legend { display:flex; gap:1.3rem; margin-top:0.9rem; flex-wrap:wrap; }
+.ldot { width:12px; height:12px; border-radius:50%; flex-shrink:0; }
+.legend span { font-size:0.85rem; color:rgba(255,255,255,0.7); display:flex; align-items:center; gap:0.5rem; }
+
+/* ── VISION BOX ── */
+.vbox {
+  margin-top:1.6rem; padding:1.5rem 1.8rem;
+  background:rgba(201,168,76,0.06); border:1px solid rgba(201,168,76,0.22);
+  border-radius:12px; backdrop-filter:blur(8px);
+  font-size:1.1rem; font-weight:700; color:#E8C97A; line-height:1.9;
+}
+
+/* ── DIFF GRID ── */
+.diff { display:grid; grid-template-columns:1fr 1fr; gap:0.9rem; margin-top:1.3rem; }
+.dcard {
+  padding:1.2rem; border-radius:10px;
+  background:rgba(255,255,255,0.04); border:1px solid rgba(201,168,76,0.1);
+  border-right:3px solid #C9A84C; backdrop-filter:blur(6px);
+}
+.dcard h4 { font-size:0.88rem; font-weight:700; color:#E8C97A; margin-bottom:0.3rem; }
+.dcard p  { font-size:0.8rem; color:rgba(255,255,255,0.6); line-height:1.6; }
+
+/* ── PILLARS ── */
+.pillars { display:flex; flex-wrap:wrap; gap:0.75rem; margin-top:1.3rem; }
+.pillar {
+  flex:1; min-width:130px;
+  background:rgba(255,255,255,0.04); border:1px solid rgba(201,168,76,0.14);
+  border-radius:10px; padding:1rem 0.8rem; text-align:center; backdrop-filter:blur(6px);
+  transition:border-color 0.3s;
+}
+.pillar:hover { border-color:#C9A84C; }
+.pillar .pi { font-size:1.7rem; display:block; margin-bottom:0.35rem; }
+.pillar p { font-size:0.78rem; color:rgba(255,255,255,0.65); line-height:1.5; }
+
+/* ── LARGE STAT ── */
+.stat-row { display:flex; gap:2.5rem; margin-top:1.5rem; }
+.stat { text-align:center; }
+.stat .num { font-size:3rem; font-weight:900; color:#C9A84C; line-height:1; }
+.stat .lbl { font-size:0.78rem; color:rgba(255,255,255,0.55); margin-top:0.3rem; }
+
+/* ── PROGRESS DOTS ── */
+#progress {
+  position:fixed; bottom:1.8rem; left:50%; transform:translateX(-50%);
+  z-index:300; display:flex; gap:0.45rem; align-items:center;
+}
+.pdot {
+  width:6px; height:6px; border-radius:50%;
+  background:rgba(255,255,255,0.22); cursor:pointer; transition:all 0.3s;
+}
+.pdot.on { background:#C9A84C; transform:scale(1.5); }
+
+/* ── ARROWS ── */
+.arrow {
+  position:fixed; z-index:300; top:50%; transform:translateY(-50%);
+  width:42px; height:42px; border-radius:50%;
+  border:1px solid rgba(255,255,255,0.18); background:rgba(0,0,0,0.3);
+  backdrop-filter:blur(8px); color:#fff; font-size:1.1rem; cursor:pointer;
+  display:flex; align-items:center; justify-content:center;
+  transition:border-color 0.3s, background 0.3s;
+}
+.arrow:hover { border-color:#C9A84C; background:rgba(201,168,76,0.18); }
+#prev { right:1.4rem; }
+#next { left:1.4rem; }
+
+/* ── SLIDE # LABEL ── */
+#slide-num {
+  position:fixed; bottom:1.8rem; right:3rem; z-index:300;
+  font-size:0.72rem; font-weight:600; color:rgba(255,255,255,0.3);
+  letter-spacing:0.1em;
+}
+
+@media(max-width:650px){
+  #navbar { padding:0.9rem 1.2rem; }
+  .nav-links { display:none; }
+  .slide { padding:4.5rem 1.4rem 3rem; }
+  .cards.c2,.cards.c3,.diff { grid-template-columns:1fr; }
+  .slide.two-col .content { grid-template-columns:1fr; }
+  h1{font-size:2.2rem} h2{font-size:1.7rem}
+  #prev{right:0.5rem} #next{left:0.5rem}
+}
+@media(prefers-reduced-motion:reduce){
+  .slide.entering,.slide.leaving{animation:none!important}
+}
+</style>
+</head>
+<body>
+
+<nav id="navbar">
+  <div class="nav-logo">أ<span>ث</span>ر</div>
+  <div class="nav-links">
+    <a href="#" onclick="goTo(1);return false">فكرة المشروع</a>
+    <a href="#" onclick="goTo(4);return false">خريطة الحرم</a>
+    <a href="#" onclick="goTo(7);return false">أمان العائلة</a>
+    <a href="#" onclick="goTo(8);return false">المساعد الذكي</a>
+    <a href="#" onclick="goTo(10);return false">رؤية 2030</a>
+  </div>
+  <a class="nav-cta" href="#" onclick="goTo(12);return false">تطبيق أثر</a>
+</nav>
+
+<button class="arrow" id="prev" onclick="changeSlide(-1)">&#8250;</button>
+<button class="arrow" id="next" onclick="changeSlide(1)">&#8249;</button>
+<div id="progress"></div>
+<div id="slide-num">01 / 13</div>
+
+<div id="slides-container">
+
+  <!-- 01: HERO -->
+  <div class="slide active" id="sl1">
+    <div class="bg photo" style="background-image:url('c:\users\x\Downloads\لقطة شاشة_10-6-2026_35627_english.aawsat.com.jpeg')"></div>
+    <div class="bg dark-teal"></div>
+    <div class="geo geo-circle"></div>
+    <div class="content" style="max-width:720px">
+      <div class="app-badge" style="font-size:2.4rem;font-weight:900;color:#fff;margin-bottom:1rem;letter-spacing:-0.02em">أ<span style="color:#C9A84C">ث</span>ر</div>
+      <div class="eyebrow">منصة ذكية لضيوف الرحمن</div>
+      <h1>المسار الذكي<br>لخدمة ضيوف<br><span class="gold">الرحمن</span></h1>
+      <p class="lead">منصة مبتكرة تعيد تعريف تجربة العمرة داخل الحرم — حيث تلتقي الروحانية بالتقنية</p>
+    </div>
+  </div>
+
+  <!-- 02: WHY — التحديات -->
+  <div class="slide" id="sl2">
+    <div class="bg dark-teal"></div>
+    <div class="geo geo-arc"></div>
+    <div class="geo geo-grid"></div>
+    <div class="content" style="max-width:800px">
+      <div class="eyebrow">لماذا ولد مشروعنا؟</div>
+      <h2>تحديات حقيقية<br><span class="gold">تستحق حلولاً استثنائية</span></h2>
+      <p class="lead">تجربة تجمع بين الروحانية والذكاء الاصطناعي، وبين السلاسة والأمان.</p>
+      <div class="clist">
+        <div class="citem"><span class="ci">🌊</span>ازدحام مفاجئ يربك حركة المعتمرين</div>
+        <div class="citem"><span class="ci">🗺️</span>صعوبة الوصول لأقل المسارات ازدحاماً</div>
+        <div class="citem"><span class="ci">👶</span>فقدان الأطفال وكبار السن وسط الزحام</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 03: WHY — التحديات ٢ -->
+  <div class="slide" id="sl3">
+    <div class="bg dark-violet"></div>
+    <div class="geo geo-circle2"></div>
+    <div class="geo geo-lines"></div>
+    <div class="content" style="max-width:800px">
+      <div class="eyebrow">التحديات — تكملة</div>
+      <h2>مشروعنا جاء<br><span class="gold">بأسلوب لم يُقدَّم من قبل</span></h2>
+      <div class="clist" style="margin-top:1.4rem">
+        <div class="citem"><span class="ci">📡</span>ضعف الشبكة في بعض مناطق الحرم</div>
+        <div class="citem"><span class="ci">🤔</span> دليل ذكي للأسئلة الدينية والعملية</div>
+        <div class="citem"><span class="ci">🔗</span> نظام يربط بين العبادة والتنظيم في منصة واحدة</div>
+      </div>
+      <div class="vbox" style="margin-top:1.3rem;font-size:0.95rem">
+        مشروعنا جاء ليحل كل هذا... بأسلوب لم يُقدَّم من قبل ✦
+      </div>
+    </div>
+  </div>
+
+  <!-- 04: VISION -->
+  <div class="slide" id="sl4">
+    <div class="bg dark-teal"></div>
+    <div class="geo geo-circle"></div>
+    <div class="bg dark-teal"></div>
+    <div class="content" style="max-width:700px">
+      <div class="eyebrow">رؤيتنا</div>
+      <h2>نُسكٌ بقلبٍ حاضر <br><span class="gold">وتجربةٍ تليق بمقامِ ضيوف الرحمن.</span></h2>
+      <div class="vbox">
+        نؤمن أن خدمة ضيوف الرحمن ليست مهمة... بل <span style="color:#fff;font-weight:800">شرف.</span><br>
+        ومهمتنا أن نجعل رحلتهم أسهل، أعمق، وأقرب للخشوع.
+      </div>
+    </div>
+  </div>
+
+  <!-- 05: MAP -->
+  <div class="slide" id="sl5">
+    <div class="bg dark-emerald"></div>
+    <div class="geo geo-grid"></div>
+    <div class="geo geo-circle" style="opacity:0.04;right:-200px;top:-200px"></div>
+    <div class="content" style="max-width:860px">
+      <div class="eyebrow">الخريطة الذكية</div>
+      <h2>خريطة الحرم <span class="gold">التفاعلية</span></h2>
+      <p class="lead">أول خريطة ديناميكية كاملة — مسارات تتغير لحظياً بحسب الازدحام.</p>
+      <div class="legend">
+        <span><div class="ldot" style="background:#4CAF6E"></div>أخضر — مريح</span>
+        <span><div class="ldot" style="background:#F0C040"></div>أصفر — متوسط</span>
+        <span><div class="ldot" style="background:#E05555"></div>أحمر — مزدحم</span>
+      </div>
+      <div class="tags" style="margin-top:1.2rem">
+        <span class="tag">الحجر الأسود</span>
+        <span class="tag">مقام إبراهيم</span>
+        <span class="tag">ماء زمزم</span>
+        <span class="tag">السعي</span>
+      </div>
+      <p style="font-size:0.83rem;color:rgba(255,255,255,0.5);margin-top:1rem">نظام يضمن انسيابية الحركة دون أن يشعر المعتمر بأنه يُوجَّه</p>
+    </div>
+  </div>
+
+  <!-- 06: CROWD AI -->
+  <div class="slide" id="sl6">
+    <div class="bg dark-navy"></div>
+    <div class="geo geo-circle2"></div>
+    <div class="geo geo-lines"></div>
+    <div class="content" style="max-width:860px">
+      <div class="eyebrow">إدارة الحشود بالذكاء الاصطناعي</div>
+      <h2>تنظيم لا يُرى...<br><span class="gold">لكنه يُشعَر</span></h2>
+      <div class="cards c2" style="margin-top:1.3rem">
+        <div class="card"><span class="ci">📊</span><h4>تحليل الكثافة</h4><p>رصد مباشر لعدد الزوار في كل منطقة لحظة بلحظة</p></div>
+        <div class="card"><span class="ci">🔄</span><h4>مسارات بديلة</h4><p>اقتراح تلقائي لمسارات أخف ازدحاماً</p></div>
+        <div class="card"><span class="ci">🔔</span><h4>تنبيهات فورية</h4><p>إشعار فوري عند امتلاء أي منطقة</p></div>
+        <div class="card"><span class="ci">🌀</span><h4>تحسين الطواف</h4><p>انسيابية الطواف والسعي بشكل غير مسبوق</p></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 07: FAMILY -->
+  <div class="slide" id="sl7">
+    <div class="bg photo" style="background-image:url('c:\users\x\Downloads\لقطة شاشة_10-6-2026_35627_english.aawsat.com.jpeg');background-position:bottom center"></div>
+    <div class="geo geo-circle"></div>
+    <div class="content" style="max-width:700px">
+      <div class="eyebrow">أمان العائلة</div>
+      <h2>"لن يضيع أحد...<br><span class="gold">ما دمنا معكم"</span></h2>
+      <div class="cards c2" style="margin-top:1.3rem">
+        <div class="card"><span class="ci">📍</span><h4>تتبع العائلة</h4><p>موقع كل فرد لحظة بلحظة داخل الحرم</p></div>
+        <div class="card"><span class="ci">📶</span><h4>بدون إنترنت</h4><p>يعمل حتى مع ضعف الشبكة تماماً</p></div>
+        <div class="card"><span class="ci">🔔</span><h4>تنبيهات الابتعاد</h4><p>إشعار فوري عند خروج أي فرد من النطاق</p></div>
+        <div class="card"><span class="ci">🗺️</span><h4>خريطة خاصة</h4><p>خريطة عائلتك فقط في شاشة واحدة</p></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 08: ASSISTANT -->
+  <div class="slide" id="sl8">
+    <div class="bg dark-warm"></div>
+    <div class="geo geo-arc"></div>
+    <div class="geo geo-grid" style="right:3%;left:auto"></div>
+    <div class="content" style="max-width:860px">
+      <div class="eyebrow">المساعد الذكي</div>
+      <h2>دليل معتمر...<br><span class="gold">يفهمك ويجاوبك فوراً</span></h2>
+      <div class="cards c3" style="margin-top:1.3rem">
+        <div class="card"><span class="ci">📋</span><h4>خطوات العمرة</h4><p>يوضح كل خطوة من البداية حتى النهاية</p></div>
+        <div class="card"><span class="ci">📿</span><h4>التكبير والأدعية</h4><p>أماكن التكبير وأدعية مناسبة لكل موضع</p></div>
+        <div class="card"><span class="ci">🔢</span><h4>عداد الأشواط</h4><p>يحسب أشواط الطواف والسعي تلقائياً</p></div>
+        <div class="card"><span class="ci">⚖️</span><h4>أسئلة شرعية</h4><p> من مصادر معتمدة موثوقة</p></div>
+        <div class="card"><span class="ci">🔗</span><h4>خدمات نسك</h4><p>يربط بالروابط الرسمية مباشرة</p></div>
+        <div class="card"><span class="ci">🌍</span><h4>متعدد اللغات</h4><p>دعم كامل لكل الجنسيات</p></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 09: EXTRA FEATURES -->
+  <div class="slide" id="sl9">
+     <div class="bg dark-navy"></div>
+    <div class="geo geo-circle2"></div>
+    <div class="content" style="max-width:860px">
+      <div class="eyebrow">خدمات إضافية</div>
+      <h2> عمرة<br><span class="gold">تُدار من راحة يدك</span></h2>
+      <div class="cards c3" style="margin-top:1.2rem">
+        <div class="card"><span class="ci">🧭</span><h4>اتجاه القبلة</h4><p>دقة عالية داخل الحرم</p></div>
+        <div class="card"><span class="ci">🌤️</span><h4>الطقس اللحظي</h4><p>مكة الآن مع تنبيهات الأمطار</p></div>
+        <div class="card"><span class="ci">🌐</span><h4>لغات عالمية</h4><p>خدمة كل الجنسيات</p></div>
+        <div class="card"><span class="ci">📍</span><h4>مرشد المناسك</h4><p>خريطة للخدمات والمرافق الحيوية في الحرم.</p></div>
+        <div class="card"><span class="ci">🆘</span><h4>نداء استغاثة عائلي</h4><p>تنبيهاً فورياً بموقعك الدقيق لأفراد عائلتك</p></div>
+        <div class="card"><span class="ci">🧭</span><h4>اتجاه القبلة</h4><p>دقة عالية داخل الحرم</p></div>
+
+
+
+      </div>
+    </div>
+  </div>
+
+  <!-- 10: VISION 2030 -->
+  <div class="slide" id="sl10">
+    <div class="bg dark-navy"></div>
+    <div class="geo geo-circle"></div>
+    <div class="content" style="max-width:720px">
+      <div class="eyebrow">رؤية 2030</div>
+      <h2>ابتكار يرفع<br><span class="gold">مكانة المملكة</span></h2>
+      <div class="pillars" style="margin-top:1.4rem">
+        <div class="pillar"><span class="pi">✨</span><p>تحسين تجربة ضيوف الرحمن</p></div>
+        <div class="pillar"><span class="pi">📊</span><p>رفع كفاءة إدارة الحشود</p></div>
+        <div class="pillar"><span class="pi">💡</span><p>التحول الرقمي في الحرمين</p></div>
+        <div class="pillar"><span class="pi">🌐</span><p>نموذج عالمي للزوار</p></div>
+        <div class="pillar"><span class="pi">🕌</span><p>السياحة الدينية بأعلى تقنية</p></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 11: WHY DIFFERENT -->
+  <div class="slide" id="sl11">
+    <div class="bg dark-violet"></div>
+    <div class="geo geo-lines"></div>
+    <div class="geo geo-circle" style="opacity:0.03"></div>
+    <div class="content" style="max-width:860px">
+      <div class="eyebrow">لماذا نحن مختلفون؟</div>
+      <h2>لم نصنع تطبيقاً...<br><span class="gold">بل صنعنا تجربة</span></h2>
+      <div class="diff">
+        <div class="dcard"><h4>🙏 التقنية تخدم العبادة</h4><p>كل ميزة صُمِّمت لتعميق الخشوع لا لتشتيته</p></div>
+        <div class="dcard"><h4>🧠 الذكاء يخدم الطمأنينة</h4><p>قرارات آنية تُريح العقل وتحرر القلب للعبادة</p></div>
+        <div class="dcard"><h4>🗺️ الخرائط تخدم الانسيابية</h4><p>حركة سلسة كأنك لوحدك في الحرم</p></div>
+        <div class="dcard"><h4>🚀 الابتكار لضيوف الرحمن</h4><p>كل تفصيلة مُهداة لأشرف الضيوف على وجه الأرض</p></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 12: TEAM -->
+  <div class="slide" id="sl12">
+    <div class="bg dark-navy"></div>
+    <div class="geo geo-arc"></div>
+    <div class="geo geo-grid"></div>
+    <div class="content" style="max-width:800px">
+      <div class="eyebrow">فريق العمل</div>
+      <h2>طالبات ثانوي...<br><span class="gold">برؤية مهندسات 2030</span></h2>
+      <p class="lead">جمعنا أربعة مجالات لنُقدِّم مشروعاً يليق بمكة ويليق بالمملكة.</p>
+      <div class="tags">
+        <span class="tag">🏗️ الهندسة</span>
+        <span class="tag">💻 علوم الحاسب</span>
+        <span class="tag">🤖 الذكاء الاصطناعي</span>
+        <span class="tag">🕋 خدمة الحرمين</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 13: CLOSING -->
+  <div class="slide" id="sl13">
+    <div class="bg dark-navy"></div>
+    <div class="geo geo-circle"></div>
+    <div class="content" style="text-align:center;max-width:680px;margin:0 auto">
+      <div class="eyebrow" style="justify-content:center">الختام</div>
+      <div style="font-size:2.8rem;font-weight:900;margin-bottom:0.5rem">أ<span style="color:#C9A84C">ث</span>ر</div>
+      <h2 style="text-align:center">المسار الذكي...<br>حيث تلتقي <span class="gold">العبادة</span> بالتقنية</h2>
+      <div class="gold-bar" style="margin:1.2rem auto"></div>
+      <p class="lead" style="text-align:center;max-width:100%">
+        نحن لا نقدّم فكرة...<br>
+        <strong style="color:#E8C97A;font-weight:800;font-size:1.15rem">نحن نقدم مستقبل العمرة.</strong>
+      </p>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const TOTAL = 13;
+let current = 0, animating = false;
+
+const prog = document.getElementById('progress');
+for(let i=0;i<TOTAL;i++){
+  const d = document.createElement('div');
+  d.className='pdot'+(i===0?' on':'');
+  d.onclick=()=>goTo(i);
+  prog.appendChild(d);
+}
+
+function goTo(idx){
+  if(animating||idx===current||idx<0||idx>=TOTAL) return;
+  animating=true;
+  const all=document.querySelectorAll('.slide');
+  const dots=document.querySelectorAll('.pdot');
+  const from=all[current], to=all[idx];
+
+  from.classList.add('leaving');
+  from.addEventListener('animationend',()=>{ from.classList.remove('active','leaving'); },{once:true});
+
+  to.classList.add('active','entering');
+  to.addEventListener('animationend',()=>{ to.classList.remove('entering'); animating=false; },{once:true});
+
+  dots[current].classList.remove('on');
+  dots[idx].classList.add('on');
+  current=idx;
+
+  document.getElementById('navbar').classList.toggle('scrolled', idx>0);
+  document.getElementById('slide-num').textContent =
+    String(idx+1).padStart(2,'0')+' / '+String(TOTAL).padStart(2,'0');
+}
+
+function changeSlide(dir){ goTo(current+dir); }
+
+document.addEventListener('keydown',e=>{
+  if(e.key==='ArrowLeft'||e.key==='ArrowDown') changeSlide(1);
+  if(e.key==='ArrowRight'||e.key==='ArrowUp')  changeSlide(-1);
+});
+
+let tx=0;
+document.addEventListener('touchstart',e=>{ tx=e.touches[0].clientX; });
+document.addEventListener('touchend',e=>{
+  const dx=e.changedTouches[0].clientX-tx;
+  if(Math.abs(dx)>50) changeSlide(dx<0?1:-1);
+});
+</script>
+</body>
+</html>
